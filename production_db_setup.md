@@ -1,41 +1,33 @@
-# CineBook — Production MySQL Initialization Guide
+# CineBook — Supabase PostgreSQL Production Setup Guide
 
-Follow these steps to initialize a clean Managed MySQL 8.x database (Railway, Aiven, AWS RDS, DigitalOcean, etc.) without touching your local database.
+## 1. Create a Supabase Project
+1. Sign in to [Supabase](https://supabase.com) and create a new project.
+2. Save your **Database Password**.
+3. Open **Connect** (top bar) -> **Connection String** -> **Session pooler** (recommended for Render/IPv4 compatibility on port `5432`) or **Direct connection**.
 
-## 1. Prerequisites
-- Managed MySQL 8.x host, port, database name, username, and password.
-- `backend/.env` (or cloud environment variables) configured with `NODE_ENV=production`, `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET`, and `CLIENT_URL`.
+## 2. Initialize Schema & Seed Data
+1. In the Supabase Dashboard, open **SQL Editor**.
+2. Paste and run the full contents of `database/schema.sql` (creates all 28 tables, constraints, indexes, and `updated_at` triggers).
+3. Paste and run `database/seed.sql` (populates initial cities, movies, theatres, screens, seats, shows, events, offers, and syncs identity sequences).
 
-## 2. Import Schema (28 Tables)
-`database/schema.sql` creates all 28 InnoDB tables, foreign keys, and indexes (`users.firebase_uid` is nullable for email/password accounts).
-
-```powershell
-mysql -h <DB_HOST> -P <DB_PORT> -u <DB_USER> -p < database/schema.sql
+Alternatively, using `psql`:
+```bash
+psql "$DATABASE_URL" -f database/schema.sql
+psql "$DATABASE_URL" -f database/seed.sql
 ```
 
-*(If your managed MySQL provider restricts `CREATE DATABASE` and assigns a fixed database name such as `defaultdb` or `railway`, select that database and strip the `CREATE DATABASE` / `USE movie_booking` lines before importing:)*
-```powershell
-mysql -h <DB_HOST> -P <DB_PORT> -u <DB_USER> -p <DB_NAME> < database/schema.sql
+## 3. Configure Backend (Render / Local)
+Set these environment variables in your backend `.env` or Render dashboard:
+```env
+NODE_ENV=production
+DATABASE_URL=postgresql://postgres.<project-ref>:<password>@aws-0-<region>.pooler.supabase.com:5432/postgres
+DB_SSL=true
+JWT_SECRET=<your-strong-random-jwt-secret>
+CLIENT_URL=https://your-frontend.vercel.app
 ```
 
-## 3. Import Initial Seed Data
-```powershell
-mysql -h <DB_HOST> -P <DB_PORT> -u <DB_USER> -p <DB_NAME> < database/seed.sql
-```
-
-## 4. Seed 7-Day Demo Show Schedule (Optional)
-Run from `backend/` to generate non-overlapping 7-day showtimes and seat inventories:
-```powershell
-cd backend
-node scripts/seedDemoSchedule.js
-```
-
-## 5. Create the Production Admin Account
-In `NODE_ENV=production`, hardcoded bootstrap admin credentials are disabled. Create your production admin account using environment variables (never commit or print the password):
-```powershell
-cd backend
-$env:ADMIN_EMAIL="admin@your-domain.com"
-$env:ADMIN_PASSWORD="your-strong-password-here"
-node scripts/createAdmin.js
-Remove-Item Env:ADMIN_EMAIL, Env:ADMIN_PASSWORD
+## 4. Create Initial Production Admin
+From `backend/`, run once with your production `DATABASE_URL`:
+```bash
+ADMIN_EMAIL=admin@yourdomain.com ADMIN_PASSWORD="StrongPassword123!" node scripts/createAdmin.js
 ```
